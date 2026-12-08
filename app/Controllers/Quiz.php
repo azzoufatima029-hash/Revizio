@@ -24,9 +24,9 @@ class Quiz extends BaseController
 
         if ($this->request->is('post')) {
             $coursId = $this->request->getPost('cours_id');
-            $cours = $coursModel->find($coursId);
+            $cours = CoursModel::find($coursId);
 
-            if (!$cours) {
+            if (! $cours) {
                 return redirect()->back()->withInput()->with('erreur', 'Le cours sélectionné est invalide.');
             }
 
@@ -38,44 +38,40 @@ class Quiz extends BaseController
 
             if (! $this->validate($regles)) {
                 $data['validation'] = $this->validator;
-                $data['cours'] = $coursModel->findAll();
+                $data['cours'] = CoursModel::all()->toArray();
                 return view('quiz/ajouter', $data);
             }
 
             // 1. Enregistrement du Quiz
-            $quizId = $quizModel->insert([
+            $quiz = QuizModel::create([
                 'titre' => $this->request->getPost('titre_quiz'),
                 'id_1'  => $coursId,
-                'id_2'  => $cours['id_2'] ?? null,
+                'id_2'  => $cours->id_2,
             ]);
 
-            if ($quizId) {
-                // Récupération du tableau des questions envoyées
+            if ($quiz) {
                 $questions = $this->request->getPost('questions');
-                $toutesReponses = $this->request->getPost('reponses'); // Tableau multidimensionnel [q_index][r_index]
-                $bonnesReponses = $this->request->getPost('correct');   // Tableau [q_index] = index de la bonne réponse
+                $toutesReponses = $this->request->getPost('reponses');
+                $bonnesReponses = $this->request->getPost('correct');
 
-                if (!empty($questions)) {
+                if (! empty($questions)) {
                     foreach ($questions as $qIndex => $enonceQuestion) {
-                        if (!empty($enonceQuestion)) {
-                            
-                            // 2. Enregistrement de chaque question
-                            $questionId = $questionModel->insert([
+                        if (! empty($enonceQuestion)) {
+                            $question = QuestionModel::create([
                                 'enonce' => $enonceQuestion,
-                                'id_1'   => $quizId,
+                                'id_1'   => $quiz->id,
                             ]);
 
-                            // 3. Enregistrement des réponses associées à cette question
-                            if ($questionId && isset($toutesReponses[$qIndex])) {
+                            if ($question && isset($toutesReponses[$qIndex])) {
                                 $reponsesQuestion = $toutesReponses[$qIndex];
                                 $bonneReponseIndex = $bonnesReponses[$qIndex] ?? 0;
 
                                 foreach ($reponsesQuestion as $rIndex => $texteReponse) {
-                                    if (!empty($texteReponse)) {
-                                        $reponseModel->insert([
+                                    if (! empty($texteReponse)) {
+                                        ReponseModel::create([
                                             'texte'       => $texteReponse,
                                             'est_correct' => ($rIndex == $bonneReponseIndex) ? 1 : 0,
-                                            'id_1'        => $questionId,
+                                            'id_1'        => $question->id,
                                         ]);
                                     }
                                 }
@@ -88,7 +84,7 @@ class Quiz extends BaseController
             }
         }
 
-        $data['cours'] = $coursModel->findAll();
+        $data['cours'] = CoursModel::all()->toArray();
         return view('quiz/ajouter', $data);
     }
 }

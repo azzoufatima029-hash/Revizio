@@ -11,3 +11,5 @@ $routes->get('deconnexion', 'Auth::deconnexion');
 $routes->match(['GET', 'POST'], 'cours/ajouter', 'Cours::ajouter');
 $routes->get('cours', 'Cours::index');
 $routes->match(['GET', 'POST'], 'quiz/ajouter', 'Quiz::ajouter');
+$routes->match(['GET', 'POST'], 'admin/connexion', 'Auth::connexionAdmin');
+$routes->match(['GET', 'POST'], 'admin/comptes', 'Admin::comptes');

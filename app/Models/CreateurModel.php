@@ -2,18 +2,12 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
+use Illuminate\Database\Eloquent\Model;
 
 class CreateurModel extends Model
-
 {
-    #$table indique la table concernée.
-    protected $table         = 'createur';
-    #$primaryKey indique sa clé primaire.
-    protected $primaryKey    = 'id';
-    protected $returnType    = 'array';
-    #$allowedFields liste les colonnes que le code a le droit de remplir : c’est une protection du framework.
-    protected $allowedFields = ['nom', 'email', 'mot_de_passe', 'role', 'date_creation', 'id_matiere'];
+    protected $table = 'createur';
+    protected $primaryKey = 'id';
+    public $timestamps = false;
+    protected $fillable = ['nom', 'email', 'mot_de_passe', 'role', 'date_creation', 'id_matiere', 'statut', 'code_invitation'];
 }
-
-

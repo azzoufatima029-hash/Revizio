@@ -7,12 +7,12 @@ use App\Models\MatiereModel;
 
 class Auth extends BaseController
 {
-   public function inscription()
+    // Inscription (sera remplacée plus tard par l'inscription avec invitation)
+    public function inscription()
     {
         helper(['form']);
 
-        // Les matières servent à remplir la liste déroulante du formulaire
-        $data['matieres'] = (new MatiereModel())->findAll();
+        $data['matieres'] = MatiereModel::all()->toArray();
 
         if ($this->request->is('post')) {
             $regles = [
@@ -24,8 +24,7 @@ class Auth extends BaseController
             ];
 
             if ($this->validate($regles)) {
-                $model = new CreateurModel();
-                $model->insert([
+                CreateurModel::create([
                     'nom'           => $this->request->getPost('nom'),
                     'email'         => $this->request->getPost('email'),
                     'mot_de_passe'  => password_hash($this->request->getPost('mot_de_passe'), PASSWORD_DEFAULT),
@@ -40,7 +39,7 @@ class Auth extends BaseController
 
         return view('auth/inscription', $data);
     }
-    #la méthode connexion()
+
     // Page de connexion publique (créateurs, bientôt élèves)
     public function connexion()
     {
@@ -69,20 +68,20 @@ class Auth extends BaseController
             ];
 
             if ($this->validate($regles)) {
-                $user = (new CreateurModel())->where('email', $this->request->getPost('email'))->first();
+                $user = CreateurModel::where('email', $this->request->getPost('email'))->first();
 
                 // Il faut : un compte, le bon mot de passe ET le bon rôle pour cette page
                 if ($user
-                    && password_verify($this->request->getPost('mot_de_passe'), $user['mot_de_passe'])
-                    && $user['role'] === $profil) {
+                    && password_verify($this->request->getPost('mot_de_passe'), (string) $user->mot_de_passe)
+                    && $user->role === $profil) {
 
                     session()->regenerate();
                     session()->set([
-                        'id'         => $user['id'],
-                        'nom'        => $user['nom'],
-                        'email'      => $user['email'],
-                        'role'       => $user['role'],
-                        'id_matiere' => $user['id_matiere'],
+                        'id'         => $user->id,
+                        'nom'        => $user->nom,
+                        'email'      => $user->email,
+                        'role'       => $user->role,
+                        'id_matiere' => $user->id_matiere,
                         'isLoggedIn' => true,
                     ]);
 
@@ -98,11 +97,13 @@ class Auth extends BaseController
 
         return view('auth/connexion', $data);
     }
-        public function deconnexion()
-    {
-        session()->destroy();
-        return redirect()->to('/connexion');
-    }
-   
-}
 
+    public function deconnexion()
+    {
+        // L'admin revient sur sa page de connexion, les autres sur la page publique
+        $role = session()->get('role');
+        session()->destroy();
+
+        return redirect()->to($role === 'admin' ? '/admin/connexion' : '/connexion');
+    }
+}

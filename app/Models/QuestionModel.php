@@ -2,13 +2,12 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
+use Illuminate\Database\Eloquent\Model;
 
 class QuestionModel extends Model
 {
-    protected $table         = 'question';
-    protected $primaryKey    = 'id';
-    protected $returnType    = 'array';
-    // id_1 = id du quiz associé
-    protected $allowedFields = ['enonce', 'id_1'];
+    protected $table = 'question';
+    protected $primaryKey = 'id';
+    public $timestamps = false;
+    protected $fillable = ['enonce', 'id_1'];
 }
