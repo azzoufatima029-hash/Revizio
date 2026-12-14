@@ -34,7 +34,7 @@ class Admin extends BaseController
                 // Code d'invitation de 8 caractères, difficile à deviner
                 $code = strtoupper(bin2hex(random_bytes(4)));
 
-                CreateurModel::create([
+                $model->insert([
                     'nom'             => $this->request->getPost('nom'),
                     'email'           => $this->request->getPost('email'),
                     'mot_de_passe'    => null,
@@ -51,17 +51,16 @@ class Admin extends BaseController
         }
 
         // Liste des enseignants avec leur matière et leur statut
-        $createurs = CreateurModel::query()
-            ->select('createur.id', 'createur.nom', 'createur.email', 'createur.statut', 'createur.code_invitation', 'matiere.nom as matiere')
-            ->leftJoin('matiere', 'matiere.id', '=', 'createur.id_matiere')
+        $createurs = $model
+            ->select('createur.id, createur.nom, createur.email, createur.statut, createur.code_invitation, matiere.nom AS matiere')
+            ->join('matiere', 'matiere.id = createur.id_matiere', 'left')
             ->where('createur.role', 'createur')
-            ->orderByDesc('createur.date_creation')
-            ->get()
-            ->toArray();
+            ->orderBy('createur.date_creation', 'DESC')
+            ->findAll();
 
         return view('admin/comptes', [
             'createurs' => $createurs,
-            'matieres'  => MatiereModel::all()->toArray(),
+            'matieres'  => (new MatiereModel())->findAll(),
         ]);
     }
 }

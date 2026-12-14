@@ -14,31 +14,24 @@ class Dashboard extends BaseController
         }
 
         $idCreateur = session()->get('id');
+        $db = \Config\Database::connect();
 
-        // Chaque matière, avec le nombre de cours déposés par ce créateur
-        $matieres = \Illuminate\Database\Capsule\Manager::table('matiere')
-            ->select('matiere.id', 'matiere.nom')
-            ->selectRaw('COUNT(cours.id) AS nb')
-            ->leftJoin('contenu', 'contenu.id_1', '=', 'matiere.id')
-            ->leftJoin('cours', function ($join) use ($idCreateur) {
-                $join->on('cours.id_2', '=', 'contenu.id')
-                    ->where('cours.id_1', '=', $idCreateur);
-            })
-            ->groupBy('matiere.id', 'matiere.nom')
+        $matieres = $db->table('matiere')
+            ->select('matiere.id, matiere.nom, COUNT(cours.id) AS nb')
+            ->join('contenu', 'contenu.id_1 = matiere.id', 'left')
+            ->join('cours', 'cours.id_2 = contenu.id AND cours.id_1 = ' . $db->escape($idCreateur), 'left')
+            ->groupBy('matiere.id, matiere.nom')
             ->get()
-            ->map(fn ($row) => (array) $row)
-            ->all();
+            ->getResultArray();
 
-        // Ses 6 derniers cours
-        $cours = \App\Models\CoursModel::query()
-            ->select('cours.id', 'cours.titre', 'cours.date_ajout', 'matiere.nom as matiere')
-            ->join('contenu', 'contenu.id', '=', 'cours.id_2')
-            ->join('matiere', 'matiere.id', '=', 'contenu.id_1')
+        $cours = (new CoursModel())
+            ->select('cours.id, cours.titre, cours.date_ajout, matiere.nom AS matiere')
+            ->join('contenu', 'contenu.id = cours.id_2')
+            ->join('matiere', 'matiere.id = contenu.id_1')
             ->where('cours.id_1', $idCreateur)
-            ->orderByDesc('cours.date_ajout')
+            ->orderBy('cours.date_ajout', 'DESC')
             ->limit(6)
-            ->get()
-            ->toArray();
+            ->findAll();
 
         return view('dashboard', [
             'matieres' => $matieres,

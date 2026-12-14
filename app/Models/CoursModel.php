@@ -2,12 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use CodeIgniter\Model;
 
 class CoursModel extends Model
 {
     protected $table = 'cours';
     protected $primaryKey = 'id';
-    public $timestamps = false;
-    protected $fillable = ['titre', 'description', 'fichier_video', 'date_ajout', 'id_1', 'id_2'];
+    protected $returnType = 'array';
+    protected $allowedFields = ['titre', 'description', 'fichier_video', 'date_ajout', 'id_1', 'id_2'];
 }

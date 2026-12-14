@@ -12,7 +12,7 @@ class Auth extends BaseController
     {
         helper(['form']);
 
-        $data['matieres'] = MatiereModel::all()->toArray();
+        $data['matieres'] = (new MatiereModel())->findAll();
 
         if ($this->request->is('post')) {
             $regles = [
@@ -24,7 +24,7 @@ class Auth extends BaseController
             ];
 
             if ($this->validate($regles)) {
-                CreateurModel::create([
+                (new CreateurModel())->insert([
                     'nom'           => $this->request->getPost('nom'),
                     'email'         => $this->request->getPost('email'),
                     'mot_de_passe'  => password_hash($this->request->getPost('mot_de_passe'), PASSWORD_DEFAULT),
@@ -68,20 +68,20 @@ class Auth extends BaseController
             ];
 
             if ($this->validate($regles)) {
-                $user = CreateurModel::where('email', $this->request->getPost('email'))->first();
+                $user = (new CreateurModel())->where('email', $this->request->getPost('email'))->first();
 
                 // Il faut : un compte, le bon mot de passe ET le bon rôle pour cette page
                 if ($user
-                    && password_verify($this->request->getPost('mot_de_passe'), (string) $user->mot_de_passe)
-                    && $user->role === $profil) {
+                    && password_verify($this->request->getPost('mot_de_passe'), (string) $user['mot_de_passe'])
+                    && $user['role'] === $profil) {
 
                     session()->regenerate();
                     session()->set([
-                        'id'         => $user->id,
-                        'nom'        => $user->nom,
-                        'email'      => $user->email,
-                        'role'       => $user->role,
-                        'id_matiere' => $user->id_matiere,
+                        'id'         => $user['id'],
+                        'nom'        => $user['nom'],
+                        'email'      => $user['email'],
+                        'role'       => $user['role'],
+                        'id_matiere' => $user['id_matiere'],
                         'isLoggedIn' => true,
                     ]);
 

@@ -18,7 +18,7 @@ class Cours extends BaseController
         helper(['form']);
 
         // Les matières servent à remplir la liste déroulante
-        $data['matieres'] = MatiereModel::all()->toArray();
+        $data['matieres'] = (new MatiereModel())->findAll();
 
         if ($this->request->is('post')) {
             $regles = [
@@ -39,13 +39,13 @@ class Cours extends BaseController
 
                 // 2. On crée le contenu (son id est du texte, fabriqué ici)
                 $idContenu = uniqid('c_');
-                ContenuModel::create([
+                (new ContenuModel())->insert([
                     'id'   => $idContenu,
                     'id_1' => $this->request->getPost('matiere'),
                 ]);
 
                 // 3. On crée le cours, rattaché au contenu et au créateur connecté
-                CoursModel::create([
+                (new CoursModel())->insert([
                     'titre'         => $this->request->getPost('titre'),
                     'description'   => $this->request->getPost('description'),
                     'fichier_video' => $nomFichier,
@@ -65,7 +65,7 @@ class Cours extends BaseController
     public function index()
     {
         $coursModel = new CoursModel();
-        $data['cours'] = CoursModel::all()->toArray();
+        $data['cours'] = $coursModel->findAll();
 
         return view('cours/liste', $data);
     }

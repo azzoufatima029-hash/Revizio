@@ -2,14 +2,13 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use CodeIgniter\Model;
 
 class MatiereModel extends Model
 {
     protected $table = 'matiere';
     protected $primaryKey = 'id';
-    public $incrementing = false;
-    public $timestamps = false;
-    protected $keyType = 'string';
-    protected $fillable = ['id', 'nom'];
+    protected $useAutoIncrement = false;
+    protected $returnType = 'array';
+    protected $allowedFields = ['id', 'nom'];
 }
