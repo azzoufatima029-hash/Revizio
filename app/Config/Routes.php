@@ -39,7 +39,9 @@ $routes->group('api', static function ($routes) {
 #--------------------------------------------------------------------
 # WEBSERVICES - AUTHENTIFICATION DISTANTE
 #--------------------------------------------------------------------
-// La connexion retourne un jeton valable une heure pour les routes privées.
+// Un jeton est une preuve d'identification temporaire : après la connexion,
+// le serveur le vérifie avant d'autoriser l'accès aux routes privées.
+// Il est valable une heure.
 // Exemple : POST /api/login avec {"email":"...","mot_de_passe":"..."}
 $routes->post('api/login', 'Api::login');
 
