@@ -7,6 +7,8 @@ use App\Models\MatiereModel;
 
 class Admin extends BaseController
 {
+    // Ce contrôleur gère l'espace d'administration des comptes enseignants.
+
     // Vérifie que la personne connectée possède le rôle administrateur.
     private function estAdmin(): bool
     {
@@ -24,8 +26,10 @@ class Admin extends BaseController
         helper(['form']);
         $model = new CreateurModel();
 
-        // 2. Si le formulaire est envoyé, vérifie les données de l'invitation.
+        // request représente la requête HTTP reçue par CodeIgniter.
+        // is('post') vérifie si l'administrateur a envoyé le formulaire.
         if ($this->request->is('post')) {
+            // Ces règles contrôlent côté serveur les valeurs reçues dans le formulaire.
             $regles = [
                 'nom'     => 'required|min_length[2]|max_length[100]',
                 'email'   => 'required|valid_email|is_unique[createur.email]',
@@ -38,6 +42,7 @@ class Admin extends BaseController
 
                 // 4. Enregistre l'enseignant comme invité.
                 $model->insert([
+                    // getPost() lit les valeurs envoyées par le formulaire dans le corps HTTP.
                     'nom'             => $this->request->getPost('nom'),
                     'email'           => $this->request->getPost('email'),
                     'mot_de_passe'    => null,

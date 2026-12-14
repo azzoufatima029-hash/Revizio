@@ -28,7 +28,11 @@ class Quiz extends BaseController
         // 3. Lorsque le formulaire est envoyé, récupère le cours choisi.
         if ($this->request->is('post')) {
             $coursId = $this->request->getPost('cours_id');
-            $cours = $coursModel->find($coursId);
+            // Un professeur ne peut associer un quiz qu'à l'un de ses cours.
+            $cours = $coursModel
+                ->where('id', $coursId)
+                ->where('id_1', session()->get('id'))
+                ->first();
 
             if (! $cours) {
                 return redirect()->back()->withInput()->with('erreur', 'Le cours sélectionné est invalide.');
@@ -41,9 +45,48 @@ class Quiz extends BaseController
             ];
 
             // 4. Affiche à nouveau le formulaire si une règle de validation échoue.
-            if (! $this->validate($regles)) {
+            $questions = $this->request->getPost('questions');
+            $toutesReponses = $this->request->getPost('reponses');
+            $bonnesReponses = $this->request->getPost('correct');
+            $toutesReponses = is_array($toutesReponses) ? $toutesReponses : [];
+            $bonnesReponses = is_array($bonnesReponses) ? $bonnesReponses : [];
+            $questionsValides = is_array($questions) && count($questions) > 0;
+
+            // Vérifie chaque question et ses réponses côté serveur (pas seulement dans le navigateur).
+            if ($questionsValides) {
+                foreach ($questions as $questionIndex => $enonce) {
+                    $reponsesQuestion = $toutesReponses[$questionIndex] ?? [];
+                    $reponsesRemplies = is_array($reponsesQuestion)
+                        ? array_filter(
+                            $reponsesQuestion,
+                            static fn ($reponse) => is_scalar($reponse) && trim((string) $reponse) !== ''
+                        )
+                        : [];
+                    $bonneReponse = $bonnesReponses[$questionIndex] ?? null;
+                    $bonneReponseRemplie = is_array($reponsesQuestion)
+                        && is_scalar($bonneReponse)
+                        && isset($reponsesQuestion[$bonneReponse])
+                        && is_scalar($reponsesQuestion[$bonneReponse])
+                        && trim((string) $reponsesQuestion[$bonneReponse]) !== '';
+
+                    if (
+                        ! is_scalar($enonce)
+                        || trim((string) $enonce) === ''
+                        || count($reponsesRemplies) < 2
+                        || ! $bonneReponseRemplie
+                    ) {
+                        $questionsValides = false;
+                        break;
+                    }
+                }
+            }
+
+            if (! $this->validate($regles) || ! $questionsValides) {
                 $data['validation'] = $this->validator;
-                $data['cours'] = $coursModel->findAll();
+                if (! $questionsValides) {
+                    $data['erreurQuiz'] = 'Ajoutez au moins une question, deux réponses par question et sélectionnez la bonne réponse.';
+                }
+                $data['cours'] = $coursModel->where('id_1', session()->get('id'))->findAll();
                 return view('quiz/ajouter', $data);
             }
 
@@ -56,35 +99,27 @@ class Quiz extends BaseController
 
             if ($quizId) {
                 // 6. Récupère les questions, les réponses et les bonnes réponses envoyées.
-                $questions = $this->request->getPost('questions');
-                $toutesReponses = $this->request->getPost('reponses');
-                $bonnesReponses = $this->request->getPost('correct');
-
                 // Parcourt chaque question saisie.
-                if (! empty($questions)) {
-                    foreach ($questions as $qIndex => $enonceQuestion) {
-                        if (! empty($enonceQuestion)) {
-                            // 7. Enregistre une question liée au quiz créé.
-                            $questionId = $questionModel->insert([
-                                'enonce' => $enonceQuestion,
-                                'id_1'   => $quizId,
-                            ]);
+                foreach ($questions as $qIndex => $enonceQuestion) {
+                    // 7. Enregistre une question liée au quiz créé.
+                    $questionId = $questionModel->insert([
+                        'enonce' => trim($enonceQuestion),
+                        'id_1'   => $quizId,
+                    ]);
 
-                            if ($questionId && isset($toutesReponses[$qIndex])) {
-                                $reponsesQuestion = $toutesReponses[$qIndex];
-                                $bonneReponseIndex = $bonnesReponses[$qIndex] ?? 0;
+                    if ($questionId && isset($toutesReponses[$qIndex])) {
+                        $reponsesQuestion = $toutesReponses[$qIndex];
+                        $bonneReponseIndex = $bonnesReponses[$qIndex];
 
-                                // Parcourt les réponses proposées pour cette question.
-                                foreach ($reponsesQuestion as $rIndex => $texteReponse) {
-                                    if (! empty($texteReponse)) {
-                                        // 8. Enregistre chaque réponse et indique si elle est correcte.
-                                        $reponseModel->insert([
-                                            'texte'       => $texteReponse,
-                                            'est_correct' => ($rIndex == $bonneReponseIndex) ? 1 : 0,
-                                            'id_1'        => $questionId,
-                                        ]);
-                                    }
-                                }
+                        // Parcourt les réponses proposées pour cette question.
+                        foreach ($reponsesQuestion as $rIndex => $texteReponse) {
+                            if (trim((string) $texteReponse) !== '') {
+                                // 8. Enregistre chaque réponse et indique si elle est correcte.
+                                $reponseModel->insert([
+                                    'texte'       => trim($texteReponse),
+                                    'est_correct' => ((string) $rIndex === (string) $bonneReponseIndex) ? 1 : 0,
+                                    'id_1'        => $questionId,
+                                ]);
                             }
                         }
                     }
@@ -94,7 +129,8 @@ class Quiz extends BaseController
             }
         }
 
-        $data['cours'] = $coursModel->findAll();
+        // Ne propose dans le formulaire que les cours du professeur connecté.
+        $data['cours'] = $coursModel->where('id_1', session()->get('id'))->findAll();
         return view('quiz/ajouter', $data);
     }
 }

@@ -1,0 +1,14 @@
+    # Empêche Apache d'afficher la liste des fichiers du dossier uploads.
+    Options -Indexes
+
+    # Refuse les fichiers exécutables.
+    # Cette règle est une protection supplémentaire sous Apache.
+    # Elle ne remplace pas la validation côté PHP ni le stockage hors de public/.
+    <FilesMatch "\.(php[0-9]?|phtml|phar|pht|cgi|pl|py|sh)$">
+        Require all denied
+    </FilesMatch>
+
+    # Demande au navigateur de respecter le type MIME envoyé par le serveur.
+    <IfModule mod_headers.c>
+        Header set X-Content-Type-Options "nosniff"
+    </IfModule>

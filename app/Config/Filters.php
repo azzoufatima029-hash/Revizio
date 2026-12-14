@@ -73,7 +73,7 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            // 'csrf',
+            // Le CSRF est activé sur la route du formulaire de téléversement.
             // 'invalidchars',
         ],
         'after' => [

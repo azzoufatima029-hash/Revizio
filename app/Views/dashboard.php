@@ -47,7 +47,10 @@ $palette = [['#534AB7', '#E4E2F8'], ['#1E8A6E', '#D5EDE6'], ['#D85A30', '#F8E0D8
         <div class="panneau">
             <div class="entete">
                 <h2>Mes derniers cours</h2>
-                <a class="bouton" href="<?= site_url('cours/ajouter') ?>">Ajouter une vidéo de cours</a>
+                <div>
+                    <a class="bouton" href="<?= site_url('cours') ?>">Voir tous mes cours</a>
+                    <a class="bouton" href="<?= site_url('cours/ajouter') ?>">Ajouter une vidéo de cours</a>
+                </div>
             </div>
 
             <?php if (empty($cours)): ?>

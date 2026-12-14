@@ -47,7 +47,13 @@
 
             <div class="mb-3">
                 <label class="form-label" for="video">Vidéo (mp4 ou webm, 50 Mo maximum)</label>
-                <input type="file" name="video" id="video" class="form-control" accept="video/mp4,video/webm"> 
+                <!--
+                    accept est seulement une aide pour la boîte de dialogue.
+                    La vraie sécurité est vérifiée dans le contrôleur avec ext_in
+                    et mime_in sur les informations détectées par le serveur.
+                -->
+                <input type="file" name="video" id="video" class="form-control"
+                       accept="video/mp4,video/webm" required>
                
             </div>
 

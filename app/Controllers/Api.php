@@ -7,10 +7,190 @@ use App\Models\Eloquent\Createur;
 use App\Models\Eloquent\Matiere;
 use App\Models\Eloquent\Quiz;
 use App\Models\Eloquent\Reponse;
+use App\Models\Eloquent\Question;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Api extends BaseController
 {
+    /**
+     * Authentifie un utilisateur distant à partir de son email et de son mot de passe.
+     *
+     * Paramètres testés dans le corps JSON de la requête POST :
+     * - email : adresse électronique du compte existant.
+     * - mot_de_passe : mot de passe correspondant au compte.
+     *
+     * Exemple : POST /api/login
+     * Corps : {"email":"createur@example.fr","mot_de_passe":"motDePasse"}
+     */
+    public function login(): ResponseInterface
+    {
+        // 1. Lit les données envoyées au format JSON.
+        $payload = $this->request->getJSON(true);
+        $payload = is_array($payload) ? $payload : [];
+
+        // 2. Vérifie que l'adresse email et le mot de passe sont présents.
+        if (empty($payload['email']) || empty($payload['mot_de_passe'])) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status' => 'error',
+                'message' => 'Les paramètres email et mot_de_passe sont obligatoires.',
+            ]);
+        }
+
+        // 3. Recherche le compte correspondant à l'adresse email.
+        $user = Createur::where('email', trim((string) $payload['email']))->first();
+
+        // 4. Vérifie le mot de passe sans le conserver en clair.
+        if (! $user || ! password_verify(
+            (string) $payload['mot_de_passe'],
+            (string) $user->mot_de_passe
+        )) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'status' => 'error',
+                'message' => 'Identifiants incorrects.',
+            ]);
+        }
+
+        // 5. Crée un jeton court signé avec une clé secrète locale.
+        $token = $this->creerJeton((int) $user->id);
+
+        // 6. Retourne les informations utiles au client et le jeton Bearer.
+        return $this->response->setJSON([
+            'status' => 'success',
+            'token_type' => 'Bearer',
+            'expires_in' => 3600,
+            'token' => $token,
+            'user' => [
+                'id' => (int) $user->id,
+                'nom' => $user->nom,
+                'role' => $user->role,
+            ],
+        ]);
+    }
+
+    /**
+     * Crée un jeton signé sans enregistrer de mot de passe côté client.
+     * Le jeton contient l'identifiant utilisateur et une date d'expiration.
+     */
+    private function creerJeton(int $userId): string
+    {
+        // 1. Le jeton reste valable pendant une heure.
+        $expiration = time() + 3600;
+        $contenu = base64_encode($userId . ':' . $expiration);
+
+        // 2. Une signature HMAC empêche la modification du contenu.
+        $signature = hash_hmac('sha256', $contenu, $this->cleSecreteApi());
+
+        // 3. Le client reçoit les deux parties séparées par un point.
+        return $contenu . '.' . $signature;
+    }
+
+    // Retourne la clé secrète réservée à la signature des jetons API.
+    private function cleSecreteApi(): string
+    {
+        $secret = (string) env('API_SECRET', '');
+        if ($secret === '') {
+            throw new \RuntimeException('La clé API_SECRET n\'est pas configurée.');
+        }
+        return $secret;
+    }
+
+    /**
+     * Lit l'en-tête Authorization et vérifie l'identité et la durée du jeton.
+     * Retourne l'identifiant utilisateur authentifié ou null si le jeton est invalide.
+     */
+    private function verifierJeton(): ?int
+    {
+        // 1. Lit l'en-tête attendu : Authorization: Bearer <jeton>.
+        $authorization = trim($this->request->getHeaderLine('Authorization'));
+        if (! str_starts_with($authorization, 'Bearer ')) {
+            return null;
+        }
+
+        $token = trim(substr($authorization, 7));
+        $parties = explode('.', $token);
+        if (count($parties) !== 2) {
+            return null;
+        }
+
+        [$contenu, $signature] = $parties;
+
+        // 2. Vérifie que la signature correspond exactement au contenu reçu.
+        $signatureAttendue = hash_hmac('sha256', $contenu, $this->cleSecreteApi());
+        if (! hash_equals($signatureAttendue, $signature)) {
+            return null;
+        }
+
+        // 3. Décompose l'identifiant utilisateur et la date d'expiration.
+        $decompose = explode(':', (string) base64_decode($contenu, true));
+        if (count($decompose) !== 2) {
+            return null;
+        }
+
+        [$userId, $expiration] = $decompose;
+
+        // 4. Refuse les identifiants invalides et les jetons expirés.
+        if (! ctype_digit($userId) || ! ctype_digit($expiration) || (int) $expiration < time()) {
+            return null;
+        }
+
+        return (int) $userId;
+    }
+
+    // Retourne une réponse JSON standard lorsque aucun jeton valide n'est fourni.
+    private function reponseAuthentificationRequise(): ResponseInterface
+    {
+        return $this->response->setStatusCode(401)->setJSON([
+            'status' => 'error',
+            'message' => 'Authentification requise. Utilisez Authorization: Bearer <token>.',
+        ]);
+    }
+
+    /**
+     * Catalogue distant protégé.
+     * GET /api/auth/catalogue/{id}
+     * L'identifiant demandé doit correspondre à l'utilisateur du jeton.
+     */
+    public function catalogueAuth($userId = null): ResponseInterface
+    {
+        $authUserId = $this->verifierJeton();
+        if ($authUserId === null) {
+            return $this->reponseAuthentificationRequise();
+        }
+        if ((int) $userId !== $authUserId) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'message' => 'Le catalogue demandé appartient à un autre utilisateur.',
+            ]);
+        }
+        return $this->catalogue($userId);
+    }
+
+    /**
+     * Quiz distant protégé.
+     * GET /api/auth/quiz/{quizId}
+     * Le jeton est vérifié avant toute récupération du quiz.
+     */
+    public function quizAuth($quizId = null): ResponseInterface
+    {
+        if ($this->verifierJeton() === null) {
+            return $this->reponseAuthentificationRequise();
+        }
+        return $this->quiz($quizId);
+    }
+
+    /**
+     * Résumé distant protégé.
+     * GET /api/auth/cours/{coursId}/resume
+     * Le jeton est vérifié avant toute récupération du cours.
+     */
+    public function resumeCoursAuth($coursId = null): ResponseInterface
+    {
+        if ($this->verifierJeton() === null) {
+            return $this->reponseAuthentificationRequise();
+        }
+        return $this->resumeCours($coursId);
+    }
+
     /**
      * Récupère le catalogue accessible à un utilisateur.
      *
@@ -123,6 +303,45 @@ class Api extends BaseController
     }
 
     /**
+     * Sauvegarde distante protégée des réponses à un quiz.
+     * POST /api/auth/quiz/reponses
+     *
+     * Paramètres testés dans le JSON :
+     * - user_id : doit correspondre à l'utilisateur du jeton.
+     * - quiz_id : doit désigner un quiz existant.
+     * - reponses : tableau contenant question_id et reponse_id.
+     */
+    public function sauvegarderReponsesAuth(): ResponseInterface
+    {
+        // 1. Vérifie que la requête contient un jeton Bearer valide.
+        $authUserId = $this->verifierJeton();
+        if ($authUserId === null) {
+            return $this->reponseAuthentificationRequise();
+        }
+
+        // 2. Vérifie le corps JSON avant d'exécuter le calcul du score.
+        $payload = $this->request->getJSON(true);
+        $payload = is_array($payload) ? $payload : [];
+        if (empty($payload['user_id'])) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status' => 'error',
+                'message' => 'Le paramètre user_id est obligatoire.',
+            ]);
+        }
+
+        // 3. Refuse qu'un utilisateur authentifié enregistre les réponses d'un autre.
+        if ((int) $payload['user_id'] !== $authUserId) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'message' => 'Les réponses appartiennent à un autre utilisateur.',
+            ]);
+        }
+
+        // 4. Réutilise la logique commune de calcul du score.
+        return $this->sauvegarderReponses();
+    }
+
+    /**
      * Reçoit les réponses d'un utilisateur en POST (JSON), vérifie chaque réponse
      * et renvoie le score détaillé.
      *
@@ -139,6 +358,7 @@ class Api extends BaseController
     {
         // 1. Récupère le corps JSON envoyé dans la requête HTTP.
         $payload = $this->request->getJSON(true);
+        $payload = is_array($payload) ? $payload : [];
 
         // 2. Vérifie la présence de user_id, quiz_id et du tableau reponses.
         if (empty($payload['user_id']) || empty($payload['quiz_id']) || ! isset($payload['reponses']) || ! is_array($payload['reponses'])) {
@@ -148,27 +368,54 @@ class Api extends BaseController
             ]);
         }
 
-        // 3. Initialise le score, le nombre total de réponses et les détails.
+        // 3. Vérifie que l'utilisateur appartient à la base de données.
+        $user = Createur::find((int) $payload['user_id']);
+        if (! $user) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'status' => 'error',
+                'message' => 'Utilisateur introuvable.',
+            ]);
+        }
+
+        // 4. Vérifie que le quiz existe avant de vérifier les réponses.
+        $quiz = Quiz::find((int) $payload['quiz_id']);
+        if (! $quiz) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'status' => 'error',
+                'message' => 'Quiz introuvable.',
+            ]);
+        }
+
+        // 5. Initialise le score, le nombre total de réponses et les détails.
         $score = 0;
         $total = count($payload['reponses']);
         $details = [];
 
-        // 4. Parcourt chaque réponse soumise dans le tableau reponses.
+        // Parcourt chaque réponse soumise dans le tableau reponses.
         foreach ($payload['reponses'] as $item) {
-            // 5. Récupère les identifiants de la question et de la réponse choisis.
+            // Chaque objet du tableau doit contenir les deux identifiants.
             $questionId = $item['question_id'] ?? null;
             $reponseId  = $item['reponse_id'] ?? null;
 
-            // 6. Recherche la réponse en base et vérifie si elle est correcte.
-            $rep = Reponse::find($reponseId);
-            $estCorrecte = ($rep && (int) $rep->est_correct === 1);
+            // Vérifie que la question appartient au quiz demandé.
+            $question = Question::where('id', $questionId)
+                ->where('id_1', (int) $payload['quiz_id'])
+                ->first();
 
-            // 7. Ajoute un point au score si la réponse est correcte.
+            // Vérifie que la réponse appartient à cette question.
+            $rep = $question
+                ? Reponse::where('id', $reponseId)->where('id_1', $question->id)->first()
+                : null;
+
+            // Recherche la valeur enregistrée pour savoir si la réponse est correcte.
+            $estCorrecte = (bool) ($rep && (int) $rep->est_correct === 1);
+
+            // Ajoute un point au score si la réponse est correcte.
             if ($estCorrecte) {
                 $score++;
             }
 
-            // 8. Conserve le résultat de cette réponse dans les détails renvoyés.
+            // Conserve le résultat de cette réponse dans les détails renvoyés.
             $details[] = [
                 'question_id'  => $questionId,
                 'reponse_id'   => $reponseId,
@@ -176,7 +423,7 @@ class Api extends BaseController
             ];
         }
 
-        // 9. Retourne l'identifiant utilisateur, l'identifiant du quiz, le score et les détails.
+        // Retourne l'identifiant utilisateur, l'identifiant du quiz, le score et les détails.
         return $this->response->setJSON([
             'status'          => 'success',
             'user_id'         => (int) $payload['user_id'],
