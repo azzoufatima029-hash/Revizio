@@ -11,6 +11,7 @@ class Reponse extends Model
     public $timestamps = false;
     protected $fillable = ['texte', 'est_correct', 'id_1'];
 
+    // Relation : une réponse appartient à une question.
     public function question()
     {
         return $this->belongsTo(Question::class, 'id_1', 'id');

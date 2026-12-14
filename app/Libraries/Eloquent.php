@@ -6,17 +6,21 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 
 class Eloquent
 {
+    // Empêche l'initialisation d'Eloquent plusieurs fois.
     private static bool $initialized = false;
 
+    // Configure Eloquent avec la base MySQL utilisée par CodeIgniter.
     public static function init(): void
     {
         if (self::$initialized) {
             return;
         }
 
+        // 1. Lit la configuration de la base déclarée dans CodeIgniter.
         $databaseConfig = config('Database');
         $database = $databaseConfig->default ?? [];
 
+        // 2. Crée une capsule Eloquent et lui fournit les paramètres de connexion.
         $capsule = new Capsule();
         $capsule->addConnection([
             'driver'    => 'mysql',
@@ -30,7 +34,10 @@ class Eloquent
             'prefix'    => $database['DBPrefix'] ?? env('database.default.DBPrefix', ''),
         ]);
 
+        // 3. Rend cette connexion disponible pour tous les modèles Eloquent.
         $capsule->setAsGlobal();
+
+        // 4. Active Eloquent afin que les relations puissent être utilisées.
         $capsule->bootEloquent();
 
         self::$initialized = true;

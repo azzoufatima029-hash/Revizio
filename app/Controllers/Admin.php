@@ -7,14 +7,16 @@ use App\Models\MatiereModel;
 
 class Admin extends BaseController
 {
-    // Vrai seulement si la personne connectée est un administrateur
+    // Vérifie que la personne connectée possède le rôle administrateur.
     private function estAdmin(): bool
     {
         return session()->get('isLoggedIn') && session()->get('role') === 'admin';
     }
 
+    // Affiche les comptes enseignants et permet d'en inviter un nouveau.
     public function comptes()
     {
+        // 1. Interdit l'accès aux personnes qui ne sont pas administrateurs.
         if (! $this->estAdmin()) {
             return redirect()->to('/admin/connexion');
         }
@@ -22,7 +24,7 @@ class Admin extends BaseController
         helper(['form']);
         $model = new CreateurModel();
 
-        // Invitation d'un enseignant
+        // 2. Si le formulaire est envoyé, vérifie les données de l'invitation.
         if ($this->request->is('post')) {
             $regles = [
                 'nom'     => 'required|min_length[2]|max_length[100]',
@@ -31,9 +33,10 @@ class Admin extends BaseController
             ];
 
             if ($this->validate($regles)) {
-                // Code d'invitation de 8 caractères, difficile à deviner
+                // 3. Crée un code d'invitation de huit caractères.
                 $code = strtoupper(bin2hex(random_bytes(4)));
 
+                // 4. Enregistre l'enseignant comme invité.
                 $model->insert([
                     'nom'             => $this->request->getPost('nom'),
                     'email'           => $this->request->getPost('email'),
@@ -50,7 +53,7 @@ class Admin extends BaseController
             }
         }
 
-        // Liste des enseignants avec leur matière et leur statut
+        // 5. Récupère les enseignants avec leur matière et leur statut.
         $createurs = $model
             ->select('createur.id, createur.nom, createur.email, createur.statut, createur.code_invitation, matiere.nom AS matiere')
             ->join('matiere', 'matiere.id = createur.id_matiere', 'left')
@@ -58,6 +61,7 @@ class Admin extends BaseController
             ->orderBy('createur.date_creation', 'DESC')
             ->findAll();
 
+        // 6. Transmet les enseignants et les matières à la vue d'administration.
         return view('admin/comptes', [
             'createurs' => $createurs,
             'matieres'  => (new MatiereModel())->findAll(),

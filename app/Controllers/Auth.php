@@ -7,13 +7,15 @@ use App\Models\MatiereModel;
 
 class Auth extends BaseController
 {
-    // Inscription (sera remplacée plus tard par l'inscription avec invitation)
+    // Affiche le formulaire d'inscription et crée un compte créateur.
     public function inscription()
     {
+        // 1. Charge l'aide de formulaire et les matières disponibles.
         helper(['form']);
 
         $data['matieres'] = (new MatiereModel())->findAll();
 
+        // 2. Si le formulaire est envoyé, vérifie les données saisies.
         if ($this->request->is('post')) {
             $regles = [
                 'nom'          => 'required|min_length[2]|max_length[100]',
@@ -24,6 +26,7 @@ class Auth extends BaseController
             ];
 
             if ($this->validate($regles)) {
+                // 3. Chiffre le mot de passe puis enregistre le nouveau créateur.
                 (new CreateurModel())->insert([
                     'nom'           => $this->request->getPost('nom'),
                     'email'         => $this->request->getPost('email'),
@@ -40,27 +43,29 @@ class Auth extends BaseController
         return view('auth/inscription', $data);
     }
 
-    // Page de connexion publique (créateurs, bientôt élèves)
+    // Affiche la connexion pour les créateurs.
     public function connexion()
     {
         return $this->traiterConnexion('createur');
     }
 
-    // Page de connexion de l'administrateur (adresse non affichée sur le site)
+    // Affiche la connexion réservée à l'administrateur.
     public function connexionAdmin()
     {
         return $this->traiterConnexion('admin');
     }
 
-    // Logique commune : $profil est le rôle attendu pour cette page
+    // Vérifie une connexion selon le rôle demandé : créateur ou administrateur.
     private function traiterConnexion(string $profil)
     {
+        // 1. Prépare les données utilisées par le formulaire de connexion.
         helper(['form']);
         $data = [
             'profil'     => $profil,
             'actionForm' => $profil === 'admin' ? 'admin/connexion' : 'connexion',
         ];
 
+        // 2. Si le formulaire est envoyé, vérifie son format.
         if ($this->request->is('post')) {
             $regles = [
                 'email'        => 'required|valid_email',
@@ -68,14 +73,16 @@ class Auth extends BaseController
             ];
 
             if ($this->validate($regles)) {
+                // 3. Recherche le compte correspondant à l'adresse saisie.
                 $user = (new CreateurModel())->where('email', $this->request->getPost('email'))->first();
 
-                // Il faut : un compte, le bon mot de passe ET le bon rôle pour cette page
+                // 4. Vérifie que le compte existe, que le mot de passe est correct et que le rôle est attendu.
                 if ($user
                     && password_verify($this->request->getPost('mot_de_passe'), (string) $user['mot_de_passe'])
                     && $user['role'] === $profil) {
 
                     session()->regenerate();
+                    // 5. Enregistre les informations importantes dans la session.
                     session()->set([
                         'id'         => $user['id'],
                         'nom'        => $user['nom'],
@@ -88,7 +95,7 @@ class Auth extends BaseController
                     return redirect()->to($profil === 'admin' ? '/admin/comptes' : '/tableau-de-bord');
                 }
 
-                // Même message dans tous les cas d'échec
+                // 6. Affiche un message volontairement identique pour tous les échecs de connexion.
                 $data['error'] = 'Email ou mot de passe incorrect.';
             } else {
                 $data['validation'] = $this->validator;
@@ -98,6 +105,7 @@ class Auth extends BaseController
         return view('auth/connexion', $data);
     }
 
+    // Déconnecte l'utilisateur ou l'administrateur.
     public function deconnexion()
     {
         // L'admin revient sur sa page de connexion, les autres sur la page publique

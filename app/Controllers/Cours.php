@@ -8,18 +8,20 @@ use App\Models\MatiereModel;
 
 class Cours extends BaseController
 {
+    // Affiche le formulaire d'ajout puis enregistre un cours envoyé par l'utilisateur.
     public function ajouter()
     {
-        // Page réservée aux créateurs connectés
+        // 1. Interdit l'accès aux personnes non connectées.
         if (! session()->get('isLoggedIn')) {
             return redirect()->to('/connexion');
         }
 
         helper(['form']);
 
-        // Les matières servent à remplir la liste déroulante
+        // 2. Charge les matières pour remplir la liste de sélection.
         $data['matieres'] = (new MatiereModel())->findAll();
 
+        // 3. Si le formulaire est envoyé, vérifie les données reçues.
         if ($this->request->is('post')) {
             $regles = [
                 'titre'       => 'required|min_length[3]|max_length[150]',
@@ -29,7 +31,7 @@ class Cours extends BaseController
             ];
 
             if ($this->validate($regles)) {
-                // 1. On range la vidéo dans public/uploads/videos avec un nom aléatoire
+                // 4. Déplace la vidéo et lui donne un nom créé automatiquement.
                 $fichier = $this->request->getFile('video');
                 $nomFichier = $fichier->getRandomName();
                 
@@ -37,14 +39,14 @@ class Cours extends BaseController
                 log_message('info', 'On essaie d\'écrire dans le repertoire suivant:' . $cibleMove);
                 $fichier->move($cibleMove, $nomFichier);
 
-                // 2. On crée le contenu (son id est du texte, fabriqué ici)
+                // 5. Crée un identifiant texte pour le contenu du cours.
                 $idContenu = uniqid('c_');
                 (new ContenuModel())->insert([
                     'id'   => $idContenu,
                     'id_1' => $this->request->getPost('matiere'),
                 ]);
 
-                // 3. On crée le cours, rattaché au contenu et au créateur connecté
+                // 6. Enregistre le cours avec son contenu et son créateur connecté.
                 (new CoursModel())->insert([
                     'titre'         => $this->request->getPost('titre'),
                     'description'   => $this->request->getPost('description'),
@@ -61,7 +63,7 @@ class Cours extends BaseController
         return view('cours/ajouter', $data);
     }
 
-    // Permet d'afficher la liste de tous les cours (accessible pour éviter l'erreur 404 lors des redirections)
+    // Affiche la liste de tous les cours.
     public function index()
     {
         $coursModel = new CoursModel();

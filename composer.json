@@ -12,8 +12,8 @@
     "require": {
         "php": "^8.2",
         "codeigniter4/framework": "^4.7",
-        "illuminate/database": "^13.45",
-        "illuminate/events": "^13.45"
+        "illuminate/database": "11.0",
+        "illuminate/events": "11.0"
     },
     "require-dev": {
         "fakerphp/faker": "^1.9",

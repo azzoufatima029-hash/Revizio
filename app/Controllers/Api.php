@@ -12,12 +12,17 @@ use CodeIgniter\HTTP\ResponseInterface;
 class Api extends BaseController
 {
     /**
-     * Phase 1 WS : Récupère le catalogue pour un utilisateur passé en paramètre (sans auth).
+     * Récupère le catalogue accessible à un utilisateur.
+     *
+     * Paramètres testés dans la requête HTTP :
+     * - GET : l'identifiant utilisateur est reçu dans l'URL comme $userId.
+     * - $userId doit être renseigné et correspondre à un utilisateur existant.
+     *
      * Exemple d'appel : GET /api/catalogue/1
      */
     public function catalogue($userId = null): ResponseInterface
     {
-        // Vérifie que l'identifiant utilisateur est bien fourni dans l'URL
+        // 1. Vérifie que l'identifiant utilisateur est présent dans l'URL.
         if (empty($userId)) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 'error',
@@ -25,10 +30,10 @@ class Api extends BaseController
             ]);
         }
 
-        // Recherche l'utilisateur test dans la table createur via Eloquent
+        // 2. Recherche l'utilisateur dans la table createur grâce à Eloquent.
         $user = Createur::select('id', 'nom', 'role', 'id_matiere', 'statut')->find((int) $userId);
 
-        // Si l'utilisateur n'existe pas en base, renvoie une erreur 404 propre en JSON
+        // 3. Vérifie que l'utilisateur existe avant de retourner le catalogue.
         if (! $user) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 'error',
@@ -36,7 +41,7 @@ class Api extends BaseController
             ]);
         }
 
-        // Récupère les matières et les cours disponibles et renvoie le tout au format JSON
+        // 4. Récupère les matières et les cours disponibles, puis les renvoie au format JSON.
         return $this->response->setJSON([
             'status'    => 'success',
             'user'      => $user,
@@ -49,16 +54,23 @@ class Api extends BaseController
 
     /**
      * Récupère un quiz ainsi que ses questions et les réponses possibles.
+     *
+     * Paramètres testés dans la requête HTTP :
+     * - GET : l'identifiant du quiz est reçu dans l'URL comme $quizId.
+     * - $quizId doit permettre de trouver un quiz existant.
+     *
      * Exemple d'appel : GET /api/quiz/1
      */
     public function quiz($quizId = null): ResponseInterface
     {
-        // Charge le quiz + ses questions + les réponses associées grâce aux relations Eloquent
-        // On filtre les colonnes des réponses pour ne pas exposer "est_correct" avant validation
+        // 1. Charge avec Eloquent le quiz demandé et ses questions.
+        // 2. Charge les réponses liées à chaque question grâce aux relations Eloquent.
+        // 3. Sélectionne uniquement les données nécessaires afin de ne pas exposer est_correct.
         $quiz = Quiz::with(['questions.reponses' => function ($query) {
             $query->select('id', 'texte', 'id_1');
         }])->find($quizId);
 
+        // 4. Vérifie que le quiz existe dans la base de données.
         if (! $quiz) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 'error',
@@ -66,6 +78,7 @@ class Api extends BaseController
             ]);
         }
 
+        // 5. Retourne le quiz, ses questions et ses réponses au format JSON.
         return $this->response->setJSON([
             'status' => 'success',
             'quiz'   => $quiz,
@@ -74,13 +87,19 @@ class Api extends BaseController
 
     /**
      * Récupère le résumé d'un cours (informations principales sans charger de vue HTML).
+     *
+     * Paramètres testés dans la requête HTTP :
+     * - GET : l'identifiant du cours est reçu dans l'URL comme $coursId.
+     * - $coursId doit permettre de trouver un cours existant.
+     *
      * Exemple d'appel : GET /api/cours/7/resume
      */
     public function resumeCours($coursId = null): ResponseInterface
     {
-        // Récupère le cours demandé avec Eloquent
+        // 1. Recherche le cours demandé dans la base grâce à Eloquent.
         $cours = Cours::find($coursId);
 
+        // 2. Vérifie que l'identifiant correspond à un cours existant.
         if (! $cours) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 'error',
@@ -88,7 +107,8 @@ class Api extends BaseController
             ]);
         }
 
-        // Formate uniquement les données utiles du résumé en JSON
+        // 3. Sélectionne les informations utiles du cours pour construire le résumé.
+        // 4. Retourne les données retenues au format JSON.
         return $this->response->setJSON([
             'status' => 'success',
             'resume' => [
@@ -105,15 +125,22 @@ class Api extends BaseController
     /**
      * Reçoit les réponses d'un utilisateur en POST (JSON), vérifie chaque réponse
      * et renvoie le score détaillé.
+     *
+     * Paramètres testés dans le corps JSON de la requête HTTP :
+     * - user_id doit être renseigné : identifiant de l'utilisateur.
+     * - quiz_id doit être renseigné : identifiant du quiz traité.
+     * - reponses doit être renseigné et être un tableau.
+     * - Chaque élément peut contenir question_id et reponse_id.
+     *
      * Exemple d'appel : POST /api/quiz/reponses
      * Corps attendu : {"user_id": 1, "quiz_id": 1, "reponses": [{"question_id": 1, "reponse_id": 2}]}
      */
     public function sauvegarderReponses(): ResponseInterface
     {
-        // Lit le corps JSON envoyé par le client distant (Postman, curl, appli...)
+        // 1. Récupère le corps JSON envoyé dans la requête HTTP.
         $payload = $this->request->getJSON(true);
 
-        // Vérifie la présence des champs indispensables
+        // 2. Vérifie la présence de user_id, quiz_id et du tableau reponses.
         if (empty($payload['user_id']) || empty($payload['quiz_id']) || ! isset($payload['reponses']) || ! is_array($payload['reponses'])) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 'error',
@@ -121,22 +148,27 @@ class Api extends BaseController
             ]);
         }
 
+        // 3. Initialise le score, le nombre total de réponses et les détails.
         $score = 0;
         $total = count($payload['reponses']);
         $details = [];
 
-        // Parcourt chaque réponse soumise et compare avec la valeur "est_correct" en base
+        // 4. Parcourt chaque réponse soumise dans le tableau reponses.
         foreach ($payload['reponses'] as $item) {
+            // 5. Récupère les identifiants de la question et de la réponse choisis.
             $questionId = $item['question_id'] ?? null;
             $reponseId  = $item['reponse_id'] ?? null;
 
+            // 6. Recherche la réponse en base et vérifie si elle est correcte.
             $rep = Reponse::find($reponseId);
             $estCorrecte = ($rep && (int) $rep->est_correct === 1);
 
+            // 7. Ajoute un point au score si la réponse est correcte.
             if ($estCorrecte) {
                 $score++;
             }
 
+            // 8. Conserve le résultat de cette réponse dans les détails renvoyés.
             $details[] = [
                 'question_id'  => $questionId,
                 'reponse_id'   => $reponseId,
@@ -144,6 +176,7 @@ class Api extends BaseController
             ];
         }
 
+        // 9. Retourne l'identifiant utilisateur, l'identifiant du quiz, le score et les détails.
         return $this->response->setJSON([
             'status'          => 'success',
             'user_id'         => (int) $payload['user_id'],
