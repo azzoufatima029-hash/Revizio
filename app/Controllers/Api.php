@@ -39,6 +39,8 @@ class Api extends BaseController
         // 3. Recherche le compte correspondant à l'adresse email.
         $user = Createur::where('email', trim((string) $payload['email']))->first();
 
+
+         //$payload est une variable qui contient les données reçues depuis le corps de la requête JSON.
         // 4. Vérifie le mot de passe sans le conserver en clair.
         if (! $user || ! password_verify(
             (string) $payload['mot_de_passe'],
