@@ -51,8 +51,8 @@ class Cours extends BaseController
                 $mimeDetecte = $fichier->getMimeType();
                 $taille = $fichier->getSize();
 
-                // 7. Le nom est choisi par le serveur avec getRandomName().
-                // Il contient uniquement un nom aléatoire et l'extension reconnue.
+                // 7. Le nom de la vidéo est créé par le serveur, pas par le professeur.
+                // Il est composé d'un identifiant aléatoire et de l'extension reconnue.
                 $nomFichier = $fichier->getRandomName();
 
                 // 8. Stocke la vidéo hors de public/ dans writable/uploads/videos/.
