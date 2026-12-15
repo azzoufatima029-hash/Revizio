@@ -26,6 +26,7 @@ class Quiz extends BaseController
         $coursModel = new CoursModel();
 
         // 3. Lorsque le formulaire est envoyé, récupère le cours choisi.
+        // Les champs sont organisés en tableaux : questions[index], reponses[index][] et correct[index].
         if ($this->request->is('post')) {
             $coursId = $this->request->getPost('cours_id');
             // Un professeur ne peut associer un quiz qu'à l'un de ses cours.
@@ -90,6 +91,8 @@ class Quiz extends BaseController
                 return view('quiz/ajouter', $data);
             }
 
+            // L'ordre est important : le quiz doit exister avant ses questions,
+            // puis chaque question doit exister avant ses réponses.
             // 5. Enregistre d'abord le quiz dans la table quiz.
             $quizId = $quizModel->insert([
                 'titre' => $this->request->getPost('titre_quiz'),

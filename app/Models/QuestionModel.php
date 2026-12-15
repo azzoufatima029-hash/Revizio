@@ -6,10 +6,16 @@ use CodeIgniter\Model;
 
 class QuestionModel extends Model
 {
-    // Ce modèle représente les questions d'un quiz.
+    // Ce modèle permet d'enregistrer les questions liées à un quiz.
     protected $table = 'question';
+
+    // Le champ id identifie chaque question de manière unique.
     protected $primaryKey = 'id';
+
+    // Les questions sont retournées sous forme de tableaux PHP associatifs.
     protected $returnType = 'array';
-    // enonce contient le texte de la question et id_1 contient l'identifiant du quiz.
+
+    // enonce contient le texte affiché à l'utilisateur.
+    // id_1 contient l'identifiant du quiz auquel la question appartient.
     protected $allowedFields = ['enonce', 'id_1'];
 }

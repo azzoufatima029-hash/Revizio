@@ -14,6 +14,8 @@ $routes->match(['GET', 'POST'], 'cours/ajouter', 'Cours::ajouter', ['filter' => 
 $routes->get('cours', 'Cours::index');
 $routes->get('cours/(:num)/video', 'Cours::video/$1');
 $routes->match(['GET', 'POST'], 'quiz/ajouter', 'Quiz::ajouter');
+// Cette route affiche le formulaire en GET et traite sa soumission en POST.
+// Elle appelle la méthode ajouter() du contrôleur Quiz pour créer les données.
 $routes->match(['GET', 'POST'], 'admin/connexion', 'Auth::connexionAdmin');
 $routes->match(['GET', 'POST'], 'admin/comptes', 'Admin::comptes');
 

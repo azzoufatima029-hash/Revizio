@@ -12,6 +12,7 @@
         <h1 class="h2 mb-4">Créer un quiz</h1>
 
         <?php if (session()->getFlashdata('erreurQuiz')): ?>
+            <!-- Message d'erreur propre au formulaire : aucune question valide n'a été envoyée. -->
             <div class="alert alert-danger"><?= esc(session()->getFlashdata('erreurQuiz')) ?></div>
         <?php endif; ?>
         <?php if (session()->getFlashdata('erreur')): ?>
@@ -22,6 +23,8 @@
             <div class="alert alert-danger"><?= $validation->listErrors() ?></div>
         <?php endif; ?>
 
+        <!-- Le formulaire envoie les données à la route /quiz/ajouter. -->
+        <!-- Les questions utilisent des tableaux indexés pour regrouper chaque énoncé, ses réponses et sa bonne réponse. -->
         <?= form_open('quiz/ajouter') ?>
             <div class="mb-3">
                 <label class="form-label" for="titre_quiz">Titre du quiz</label>
@@ -58,6 +61,7 @@
                     <input type="text" id="question-0" name="questions[0]" class="form-control mb-3" required>
 
                     <p class="form-label mb-2">Réponses (cochez la bonne réponse)</p>
+                    <!-- Le bouton radio indique l'index de la réponse correcte pour cette question. -->
                     <?php for ($reponse = 0; $reponse < 3; $reponse++): ?>
                         <div class="input-group input-group-sm mb-2">
                             <div class="input-group-text">
@@ -90,6 +94,7 @@
             <input type="text" id="question-__INDEX__" name="questions[__INDEX__]" class="form-control mb-3" required>
 
             <p class="form-label mb-2">Réponses (cochez la bonne réponse)</p>
+            <!-- Le bouton radio indique l'index de la réponse correcte pour cette question. -->
             <div class="input-group input-group-sm mb-2">
                 <div class="input-group-text">
                     <input type="radio" name="correct[__INDEX__]" value="0" required
