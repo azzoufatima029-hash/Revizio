@@ -7,3 +7,5 @@ body.forms-page { background:#F1EFE8; color:var(--t); }
 .inscription-form p { margin-bottom:16px; }
 .inscription-form input, .inscription-form select { width:100%; padding:10px; border:1px solid var(--gb); border-radius:8px; }
 .inscription-form button { width:100%; border:0; border-radius:8px; padding:12px; background:var(--p); color:#fff; }
+.course-container { max-width:600px; }
+.quiz-container { max-width:800px; }

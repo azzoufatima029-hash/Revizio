@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Révizio - Créer un quiz</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="<?= base_url('assets/css/forms.css') ?>">
 </head>
 <body class="bg-light">
-    <main class="container mt-5 mb-5" style="max-width: 800px;">
+    <main class="container mt-5 mb-5 quiz-container">
         <h1 class="h2 mb-4">Créer un quiz</h1>
 
         <?php if (session()->getFlashdata('erreurQuiz')): ?>

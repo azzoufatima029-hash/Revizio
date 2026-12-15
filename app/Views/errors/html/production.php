@@ -5,10 +5,7 @@
     <meta name="robots" content="noindex">
 
     <title><?= lang('Errors.whoops') ?></title>
-
-    <style>
-        <?= preg_replace('#[\r\n\t ]+#', ' ', file_get_contents(__DIR__ . DIRECTORY_SEPARATOR . 'debug.css')) ?>
-    </style>
+    <link rel="stylesheet" href="<?= base_url('assets/css/debug.css') ?>">
 </head>
 <body>
 
