@@ -3,12 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <title>Créer un compte - Révizio</title>
+    <link rel="stylesheet" href="<?= base_url('assets/css/forms.css') ?>">
 </head>
-<body>
+<body class="forms-page">
+    <main class="inscription-form">
     <h1>Créer un compte créateur</h1>
 
     <?php if (session()->getFlashdata('succes')): ?>
-        <p style="color: green;"><?= esc(session()->getFlashdata('succes')) ?></p>
+        <p class="success-message"><?= esc(session()->getFlashdata('succes')) ?></p>
     <?php endif; ?>
 
     <?= validation_list_errors() ?>
@@ -45,5 +47,6 @@
     <?= form_close() ?>
 
     <p>Déjà un compte ? <a href="<?= site_url('connexion') ?>">Se connecter</a></p>
+    </main>
 </body>
 </html>
